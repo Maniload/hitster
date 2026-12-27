@@ -1,0 +1,23 @@
+@import "@fontsource/fredoka";
+@import "tailwindcss";
+
+/* Scales everything with the screen, so it stays readable on a TV */
+html {
+  font-size: 1.5vw;
+}
+
+@theme {
+  --font-sans: "Fredoka", sans-serif;
+
+  --animate-fall-down: fall-down 2s ease-in-out both;
+
+  @keyframes fall-down {
+    0% {
+      opacity: 1;
+    }
+    100% {
+      transform: rotate(45deg) scale(0.5);
+      opacity: 0;
+    }
+  }
+}
