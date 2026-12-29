@@ -7,10 +7,10 @@
       <ul ref="list" class="flex flex-col gap-1 text-xl">
         <li
           v-for="(song, index) of songs"
-          :key="song.spotifyId"
-          v-memo="[index === activeIndex, song.spotifyId === playingId]"
+          :key="song.id"
+          v-memo="[index === activeIndex, song.id === store.playingSong?.id]"
           :data-active="index === activeIndex ? '' : undefined"
-          :data-playing="song.spotifyId === playingId ? '' : undefined"
+          :data-playing="song.id === store.playingSong?.id ? '' : undefined"
           :class="[
             'grid cursor-pointer grid-cols-2 gap-8 bg-black px-6 py-2',
             'outline-pink-400 data-active:z-10 data-active:outline-8 data-playing:bg-pink-700',
@@ -18,26 +18,32 @@
           @click="toggleSong(index)"
         >
           <span class="flex items-center gap-4">
-            <VerifiedIcon class="text-pink-400" :class="{ invisible: !song.verified }" />
+            <FontAwesomeIcon
+              :icon="faCircleCheck"
+              class="text-base text-pink-400"
+              :class="{ invisible: !song.verified }"
+            />
             {{ song.artist }}
           </span>
           <span>{{ song.title }}</span>
         </li>
       </ul>
     </div>
-    <SpotifyEmbed v-if="playingId" :track-id="playingId" active class="sr-only" />
+    <SongPlayer v-if="store.playingSong" :song="store.playingSong" active class="sr-only" />
     <ControlsBar :action="action" back />
   </div>
 </template>
 
 <script setup lang="ts">
 import ControlsBar from "@/components/ControlsBar.vue";
-import SpotifyEmbed from "@/components/SpotifyEmbed.vue";
-import VerifiedIcon from "@/components/VerifiedIcon.vue";
+import SongPlayer from "@/components/SongPlayer.vue";
 import { gamepadButtons, useGamepad } from "@/composables/useGamepad.ts";
 import { useSmoothScroll } from "@/composables/useSmoothScroll.ts";
+import { playSound } from "@/sounds.ts";
 import { useGameStore } from "@/stores/gameStore.ts";
-import { computed, ref, useTemplateRef } from "vue";
+import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import { computed, onUnmounted, ref, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
 
 const store = useGameStore();
@@ -48,7 +54,6 @@ const songs = [...store.cardsInRange].sort(
 );
 
 const activeIndex = ref(0);
-const playingId = ref<string | null>(null);
 
 const action = computed(() => {
   const song = songs[activeIndex.value];
@@ -57,12 +62,14 @@ const action = computed(() => {
     return null;
   }
 
-  return song.spotifyId === playingId.value ? "Stop" : "Play";
+  return song.id === store.playingSong?.id ? "Stop" : "Play";
 });
 
 const scroller = useTemplateRef("scroller");
 const list = useTemplateRef("list");
 const smoothScroll = useSmoothScroll();
+
+onUnmounted(() => (store.playingSong = null));
 
 useGamepad((button) => {
   if (button === gamepadButtons.up) {
@@ -72,7 +79,8 @@ useGamepad((button) => {
   } else if (button === gamepadButtons.a) {
     toggleSong(activeIndex.value);
   } else if (button === gamepadButtons.b) {
-    router.push("/years");
+    playSound("cancel");
+    router.push({ path: "/years", query: { row: "songs" } });
   }
 });
 
@@ -82,6 +90,7 @@ function moveTo(index: number) {
   }
 
   activeIndex.value = index;
+  playSound("cursor");
 
   const { clientHeight, scrollHeight } = scroller.value!;
   const { offsetTop, offsetHeight } = list.value!.children[index] as HTMLElement;
@@ -102,6 +111,7 @@ function toggleSong(index: number) {
   }
 
   activeIndex.value = index;
-  playingId.value = song.spotifyId === playingId.value ? null : song.spotifyId;
+  store.playingSong = song.id === store.playingSong?.id ? null : song;
+  playSound(store.playingSong === null ? "checkOff" : "checkOn");
 }
 </script>

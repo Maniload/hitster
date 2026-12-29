@@ -8,16 +8,12 @@ html {
 
 @theme {
   --font-sans: "Fredoka", sans-serif;
+  --animate-stripes: stripes 20s linear infinite;
 
-  --animate-fall-down: fall-down 2s ease-in-out both;
-
-  @keyframes fall-down {
-    0% {
-      opacity: 1;
-    }
-    100% {
-      transform: rotate(45deg) scale(0.5);
-      opacity: 0;
+  /* Moves by exactly one stripe and gap, so it loops seamlessly */
+  @keyframes stripes {
+    to {
+      translate: 20rem;
     }
   }
 }

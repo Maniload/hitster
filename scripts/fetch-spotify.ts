@@ -14,27 +14,27 @@ const db = new DatabaseSync(path.join(__dirname, "../hitster.db"));
 
 const songs = db
   .prepare(
-    `SELECT spotify_id FROM songs
-     WHERE title IS NULL AND spotify_id IN (
-       SELECT spotify_id FROM cards JOIN editions ON sku = edition_sku WHERE country = ?
+    `SELECT id, source_id FROM songs JOIN sources ON song_id = id
+     WHERE platform = 'spotify' AND title IS NULL AND id IN (
+       SELECT song_id FROM cards JOIN editions ON sku = edition_sku WHERE country = ?
      )`,
   )
-  .all(country) as Array<{ spotify_id: string }>;
+  .all(country) as Array<{ id: number; source_id: string }>;
 
 const updateSong = db.prepare(
-  "UPDATE songs SET title = ?, artist = ?, spotify_year = ? WHERE spotify_id = ?",
+  "UPDATE songs SET title = ?, artist = ?, spotify_year = ? WHERE id = ?",
 );
 
-for (const { spotify_id } of songs) {
+for (const { id, source_id } of songs) {
   try {
-    const track = await getData(`https://open.spotify.com/track/${spotify_id}`);
+    const track = await getData(`https://open.spotify.com/track/${source_id}`);
     const artist = track.artists.map((artist: { name: string }) => artist.name).join(", ");
     const year = new Date(track.releaseDate.isoString).getUTCFullYear();
 
-    updateSong.run(track.name, artist, year, spotify_id);
+    updateSong.run(track.name, artist, year, id);
     console.log(`${artist} - ${track.name} (${year})`);
   } catch (error) {
-    console.error(`${spotify_id} failed:`, error);
+    console.error(`${source_id} failed:`, error);
   }
 
   await setTimeout(500);

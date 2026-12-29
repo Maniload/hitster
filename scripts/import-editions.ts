@@ -22,12 +22,20 @@ const db = new DatabaseSync(path.join(__dirname, "../hitster.db"));
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS songs (
-    spotify_id TEXT PRIMARY KEY,
+    id INTEGER PRIMARY KEY,
+    card_spotify_id TEXT UNIQUE,
     title TEXT,
     artist TEXT,
     spotify_year INTEGER,
     year INTEGER,
     verified INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS sources (
+    song_id INTEGER NOT NULL REFERENCES songs (id),
+    platform TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    PRIMARY KEY (song_id, platform)
   );
 
   CREATE TABLE IF NOT EXISTS editions (
@@ -39,14 +47,17 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS cards (
     edition_sku TEXT NOT NULL REFERENCES editions (sku),
     card_number TEXT NOT NULL,
-    spotify_id TEXT NOT NULL REFERENCES songs (spotify_id),
+    song_id INTEGER NOT NULL REFERENCES songs (id),
     PRIMARY KEY (edition_sku, card_number)
   );
 `);
 
-const insertSong = db.prepare("INSERT OR IGNORE INTO songs (spotify_id) VALUES (?)");
+const insertSong = db.prepare("INSERT OR IGNORE INTO songs (card_spotify_id) VALUES (?)");
+const insertSource = db.prepare("INSERT INTO sources VALUES (?, 'spotify', ?)");
 const insertEdition = db.prepare("INSERT OR IGNORE INTO editions VALUES (?, ?, ?)");
-const insertCard = db.prepare("INSERT OR IGNORE INTO cards VALUES (?, ?, ?)");
+const insertCard = db.prepare(
+  "INSERT OR IGNORE INTO cards SELECT ?, ?, id FROM songs WHERE card_spotify_id = ?",
+);
 
 db.exec("BEGIN");
 db.exec("DELETE FROM cards");
@@ -56,7 +67,13 @@ for (const { sku, gameset_data } of gamesets) {
   insertEdition.run(sku, gameset_data.gameset_name.trim(), gameset_data.gameset_language.trim());
 
   for (const card of gameset_data.cards) {
-    insertSong.run(card.Spotify);
+    const { changes, lastInsertRowid } = insertSong.run(card.Spotify);
+
+    // Known songs without a source are not available, so only new songs get one
+    if (changes === 1) {
+      insertSource.run(lastInsertRowid, card.Spotify);
+    }
+
     insertCard.run(sku, card.CardNumber, card.Spotify);
   }
 }

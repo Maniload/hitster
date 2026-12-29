@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dumpPath = process.argv[2]!;
 
 interface Song {
-  spotify_id: string;
+  id: number;
   title: string;
   artist: string;
   spotify_year: number;
@@ -79,7 +79,7 @@ const db = new DatabaseSync(path.join(__dirname, "../hitster.db"));
 
 const songs = db
   .prepare(
-    "SELECT spotify_id, title, artist, spotify_year FROM songs WHERE title IS NOT NULL AND year IS NULL",
+    "SELECT id, title, artist, spotify_year FROM songs WHERE title IS NOT NULL AND year IS NULL",
   )
   .all() as unknown as Array<Song>;
 
@@ -181,7 +181,7 @@ function addYear(release: string, year: string) {
 await readTable("release_country", ([release, , year]) => addYear(release!, year!));
 await readTable("release_unknown_country", ([release, year]) => addYear(release!, year!));
 
-const updateSong = db.prepare("UPDATE songs SET year = ? WHERE spotify_id = ?");
+const updateSong = db.prepare("UPDATE songs SET year = ? WHERE id = ?");
 
 db.exec("BEGIN");
 
@@ -190,7 +190,7 @@ for (const song of songs) {
   const firstYear = getFirstYear(years);
   const year = firstYear === undefined ? null : Math.min(firstYear, song.spotify_year);
 
-  updateSong.run(year, song.spotify_id);
+  updateSong.run(year, song.id);
 
   if (year !== song.spotify_year) {
     console.log(`${song.artist} - ${song.title}: ${song.spotify_year} -> ${year}`);
